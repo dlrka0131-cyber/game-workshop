@@ -1,0 +1,9 @@
+{
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node tests/check.test.mjs",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-game-workshop \"node tests/rules.test.mjs\"",
+    "test:emu": "firebase emulators:exec --only firestore,auth --project demo-game-workshop \"node tests/emu-seed.mjs && python tests/e2e.py emu\""
+  }
+}

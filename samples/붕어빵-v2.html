@@ -1,0 +1,17 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>붕어빵 뒤집기</title><style>
+*{box-sizing:border-box;margin:0}body{height:100vh;background:#26425a;color:#fff;font:700 3vh "Malgun Gothic",sans-serif;display:flex;flex-direction:column;overflow:hidden;user-select:none}
+header{display:flex;justify-content:space-between;padding:2.5vh 4vw;font-size:4vh}#pan{flex:1;margin:0 9vw 5vh;background:#3a3f45;border-radius:3vh;display:grid;grid-template-columns:repeat(3,1fr);gap:2vh;padding:3vh}
+#pan button{border:0;border-radius:50%/42%;font:inherit;color:#3b2110;background:#f7e3b0;cursor:pointer}#pan .done{background:#e9a13b}#pan .burn{background:#33221a;color:#fff}
+#cover{position:fixed;inset:0;background:#26425af2;display:grid;place-content:center;gap:3vh;text-align:center;font-size:4vh}#cover button{font:inherit;padding:2vh 6vw;border:0;border-radius:2vh;background:#ffd15a;cursor:pointer}#cover h1{font-size:9vh}[hidden]{display:none!important}
+</style><header><span id="t"></span><span id="s"></span><span id="l"></span></header><div id="pan"></div><div id="cover"><h1>붕어빵 뒤집기</h1><p id="m">5초가 지나기 전에 붕어빵을 누르세요. 40초 안에 12개!</p><button id="go">시작</button></div><script>
+const BURN=5, FAST=3, GOAL=12, TIME=40, LIFE=3;
+const pan=document.getElementById('pan'),$=i=>document.getElementById(i);let cells,t,s,l,run=false,last;
+for(let i=0;i<6;i++){const b=document.createElement('button');b.onclick=()=>flip(i);pan.append(b)}
+const fresh=()=>({age:-Math.random()*2,st:'raw'});
+function start(){cells=[...Array(6)].map(fresh);t=TIME;s=0;l=LIFE;run=true;last=performance.now();$('cover').hidden=true;requestAnimationFrame(loop)}
+function flip(i){const c=cells[i];if(!run||c.st!=='raw'||c.age<1)return;c.st='done';c.age=0;s++;if(s>=GOAL)end(true)}
+function loop(n){if(!run)return;const d=Math.min(.1,(n-last)/1000);last=n;t-=d;const lim=TIME-t>20?FAST:BURN;
+cells.forEach((c,i)=>{c.age+=d;if(c.st==='raw'&&c.age>lim){c.st='burn';c.age=0;l--}else if(c.st!=='raw'&&c.age>1)cells[i]=fresh()});draw(lim);if(l<=0||t<=0)end(false);else if(run)requestAnimationFrame(loop)}
+function draw(lim){$('t').textContent='시간 '+Math.max(0,Math.ceil(t))+'초';$('s').textContent='구운 붕어빵 '+s+' / '+GOAL;$('l').textContent='목숨 '+l;[...pan.children].forEach((b,i)=>{const c=cells[i];b.className=c.st;b.textContent=c.st==='done'?'하나 더 주세요!':c.st==='burn'?'탔어요':c.age<1?'굽는 중':'뒤집어요 '+Math.max(1,Math.ceil(lim-c.age))})}
+function end(w){run=false;$('cover').hidden=false;$('m').textContent=w?'성공! 붕어빵 '+GOAL+'개를 구웠어요':'아쉬워요. '+s+'개를 구웠어요';$('go').textContent='다시 하기';parent.postMessage('game-workshop:end','*')}
+$('go').onclick=start;</script></html>
