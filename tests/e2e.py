@@ -126,6 +126,11 @@ with sync_playwright() as w:
     T.locator('.top nav a', has_text='게임').click(); T.wait_for_timeout(500); assert '붕어빵' not in T.locator('main').inner_text()
     if not EMU: T.locator('.top nav a', has_text='학생').click(); T.locator('[data-c]', has_text='연습').click(); expect(T.locator('[data-r]')).to_have_count(5)
     step('전체 삭제: 자료까지 지워지고 1번부터 새로 시작, 다른 반은 그대로')
+    # 반 삭제: 학생과 글이 있는 반, 학생이 없는 반
+    k.close(); k = ctx.new_page(); T.locator('.top nav a', has_text='학생').click(); T.locator('[data-c]', has_text='통일반').click(); T.click('#drop'); expect(T.locator('dialog')).to_contain_text('학생 3명, 기획서 1개'); T.fill('#word', '시험반'); expect(y).to_be_disabled(); T.fill('#word', '통일반'); shot(T, '선생님-반삭제'); y.click()
+    expect(T.locator('[data-c]', has_text='통일반')).to_have_count(0); expect(T.locator('[data-c]', has_text='시험반')).to_have_count(1); expect(T.locator('[data-c][aria-pressed=true]')).to_have_count(1); T.locator('[data-c]', has_text='시험반').click(); expect(T.locator('main table')).to_contain_text('1번 도토리')
+    T.wait_for_timeout(500); T.fill('#cn', '빈반'); T.click('#nc .btn'); expect(T.locator('h2', has_text='빈반')).to_be_visible(); expect(T.locator('#clear')).to_have_count(0); shot(T, '선생님-빈반'); T.click('#drop'); T.fill('#word', '빈반'); y.click(); expect(T.locator('[data-c]', has_text='빈반')).to_have_count(0)
+    k.goto(BASE + Q); expect(k.locator('#cls option', has_text='시험반')).to_have_count(1); assert k.locator('#cls option', has_text='통일반').count() == 0; step('반 삭제: 고른 반만 사라지고 로그인 목록에서도 빠짐')
     b.close()
 if errs: print('\n'.join(errs))
 print('콘솔 오류:', errs or '없음')

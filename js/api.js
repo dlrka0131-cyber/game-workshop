@@ -42,16 +42,16 @@ export async function studentContents(cls, num) {
     // 남의 게임에 이미 승인된 요청은 그 게임의 기록이라 남긴다
     requests:reqs.filter(r => own(r.gameId) || (own(r.studentId) && !['approved', 'applied'].includes(r.status))) };
 }
-/** 개별 삭제: 지운 번호는 다시 쓰지 않는다(gone). 전체 삭제: 반을 새 id 로 바꿔 1번부터 다시 쓴다. 둘 다 새 학생이 옛 자료나 판 수와 이어지지 않게 하려는 것 */
-export async function deleteStudents(cls, d, num) {
+/** 개별 삭제: 지운 번호는 다시 쓰지 않는다(gone). 전체 삭제: 반을 새 id 로 바꿔 1번부터 다시 쓴다. 둘 다 새 학생이 옛 자료나 판 수와 이어지지 않게 하려는 것. drop: 반까지 없앤다 */
+export async function deleteStudents(cls, d, num, drop) {
   const del = (col, id) => ({ t:'delete', col, id }), id = num ? cls.id : 'c' + Date.now().toString(36);
   const ops = [...d.requests.map(r => del('requests', r.id)), ...d.builds.map(b => del('builds', b.id)),
     ...d.games.flatMap(g => [...g.versions.map(v => del('gameFiles', `${g.id}_v${v.v}`)), del('games', g.id)]),
     ...d.proposals.flatMap(p => [del('drawings', p.id), del('proposals', p.id)])];
   for (let i = 0; i < ops.length; i += 400) await S.commit(ops.slice(i, i + 400));
   // 계정과 반은 맨 끝: 중간에 끊겨도 다시 누를 수 있다
-  await S.commit([...d.accounts.map(a => del('accounts', a.id)), ...(num ? [up('classes', cls.id, { [`seats.${num}`]: { rev:cls.seats[num].rev, gone:true } })] : [del('classes', cls.id), set('classes', id, { name:cls.name, seats:{} })])]);
-  return id;
+  await S.commit([...d.accounts.map(a => del('accounts', a.id)), ...(num ? [up('classes', cls.id, { [`seats.${num}`]: { rev:cls.seats[num].rev, gone:true } })] : [del('classes', cls.id), ...(drop ? [] : [set('classes', id, { name:cls.name, seats:{} })])])]);
+  return drop ? undefined : id;
 }
 
 // ---- 검토 상태 ----
