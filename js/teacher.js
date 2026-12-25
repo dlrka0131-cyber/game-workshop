@@ -178,7 +178,7 @@ async function students() {
   main.innerHTML = `<div class="cols2" style="grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)"><section class="paper"><h2>반</h2><div class="tools" style="margin:12px 0">${cs.map(x => `<button class="t" data-c="${x.id}" aria-pressed="${x.id === cid}">${esc(x.name)}</button>`).join('') || '아직 반이 없어요.'}</div>
   <form id="nc"><label class="label" for="cn">새 반 이름</label><div style="display:flex;gap:8px"><input class="in" id="cn" maxlength="20" placeholder="예) 월요일 A반" required autocomplete="off"><button class="btn small" style="flex:none">반 만들기</button></div></form>
   ${c ? `<form id="ns"><h3 style="margin-top:28px">${esc(c.name)}에 학생 추가</h3><label class="label" for="cnt">몇 명인가요?</label><input class="in" id="cnt" type="number" min="1" max="30" value="10" required><label class="label" for="nk">별명 (비워 두면 자동)</label><input class="in" id="nk" placeholder="반달, 고래, 연필" autocomplete="off"><p class="muted" style="font-size:15px;margin-top:6px">실명은 적지 마세요. 번호는 이어서 붙어요.</p><button class="btn wide" style="margin-top:12px;padding:14px">계정 만들기</button></form>` : ''}</section>
-  <section class="paper"><h2>${c ? esc(c.name) + ' 학생 ' + as.length + '명' : '학생'}</h2>${as.length ? `<table><tbody>${as.map(a => `<tr><td><b>${esc(a.author)}</b></td><td style="text-align:right"><button class="btn small line" data-r="${a.num}">비밀번호 다시 만들기</button></td></tr>`).join('')}</tbody></table>` : '<p>반을 만들고 학생을 추가하면 여기에 나와요.</p>'}</section></div>`;
+  <section class="paper"><h2>${c ? esc(c.name) + ' 학생 ' + as.length + '명' : '학생'}</h2>${as.length ? `<table><tbody>${as.map(a => `<tr><td><b>${esc(a.author)}</b></td><td style="text-align:right"><button class="btn small line" data-r="${a.num}">비밀번호 다시 만들기</button> <button class="btn small line danger" data-d="${a.num}" aria-label="${esc(a.author)} 삭제">삭제</button></td></tr>`).join('')}</tbody></table>` : '<p>반을 만들고 학생을 추가하면 여기에 나와요.</p>'}${Object.keys(c?.seats || {}).length ? '<div style="text-align:right;margin-top:24px"><button class="btn small line danger" id="clear">전체 학생 삭제</button></div>' : ''}</section></div>`;
   $$('[data-c]').forEach(b => b.onclick = () => { cid = b.dataset.c; students(); });
   $('#nc').onsubmit = e => { e.preventDefault(); const n = $('#cn').value.trim(); if (n) run($('#nc .btn'), async () => { cid = 'c' + Date.now().toString(36); $('#cn').blur(); await S.commit([{ t:'set', col:'classes', id:cid, data:{ name:n, seats:{} } }]); }); };
   if (c) $('#ns').onsubmit = e => { e.preventDefault(); run($('#ns .btn'), async () => {
@@ -186,6 +186,14 @@ async function students() {
     try { for (let i = 1; i <= n; i++) { $('#ns .btn').textContent = `${i}번째 만드는 중`; made.push(await api.makeStudent(c, from + i, ns[i - 1] || NICKS[(from + i - 1) % NICKS.length])); } }
     catch (x) { console.error(x); toast(/too-many|quota/.test(x.code || '') ? '한꺼번에 많이 만들어 잠깐 막혔어요. 한 시간 뒤에 이어서 만들어 주세요.' : '계정을 더 만들지 못했어요. 만든 계정까지만 보여 드려요.'); }
     if (made.length) slips(c, made); }); };
+  const wipe = (b, a) => run(b, async () => {
+    const d = await api.studentContents(c, a?.num), who = a ? a.author : `${c.name} 학생 ${as.length}명`;
+    if (!await ask(a ? `${who} 학생을 지울까요?` : `${who}을 모두 지울까요?`, `계정과 함께 기획서 ${d.proposals.length}개, 게임 ${d.games.length}개, 수정 요청 ${d.requests.length}개가 사라져요. 되돌릴 수 없어요.\n${a ? `${a.num}번은 비워 두고, 새 학생은 다음 번호로 만들어져요.` : '반 이름은 남고, 새 학생은 1번부터 다시 만들어져요.'}${d.games.length ? '\n남기고 싶은 게임은 먼저 게임 메뉴에서 파일로 받아 두세요.' : ''}`, a ? '지우기' : '모두 지우기', '아니요', a ? '' : '삭제')) return;
+    cid = await api.deleteStudents(c, d, a?.num); toast(a ? `${who} 학생을 지웠어요.` : `${c.name} 학생을 모두 지웠어요.`);
+    if (tab === 'students') await students();
+  });
+  $$('[data-d]').forEach(b => b.onclick = () => wipe(b, as.find(x => x.num === +b.dataset.d)));
+  if ($('#clear')) $('#clear').onclick = e => wipe(e.target);
   $$('[data-r]').forEach(b => b.onclick = async () => { const a = as.find(x => x.num === +b.dataset.r); if (await ask(`${a.author}의 비밀번호를 다시 만들까요?`, '옛 비밀번호는 바로 못 쓰게 돼요. 쓴 글은 그대로 있어요.', '다시 만들기')) run(b, async () => slips(c, [await api.makeStudent(c, a.num, a.author.replace(/^\d+번 /, ''))])); });
 }
 function slips(c, made) {

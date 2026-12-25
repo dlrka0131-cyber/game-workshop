@@ -103,6 +103,21 @@ with sync_playwright() as w:
         for i in range(8): expect(T.locator('#doc h3')).to_contain_text(f'{i+1}.'); T.keyboard.press('1')
         T.click('#yes'); T.locator('.top nav a', has_text='제작').click(); expect(T.locator('[data-s]')).to_be_disabled(); shot(T, '선생님-한도'); step('일주일 제작 한도')
         T.locator('.top nav a', has_text='게임').click(); shot(T, '선생님-게임목록')
+    # 학생 삭제
+    s.close(); T.locator('.top nav a', has_text='학생').click(); T.locator('[data-c]', has_text='시험반').click(); expect(T.locator('main table tr')).to_have_count(2)
+    k = ctx.new_page(); y = T.locator('dialog .btn[value=y]')
+    def enter(num, pin): k.goto(BASE + Q); k.select_option('#cls', label='시험반'); k.fill('#num', num); k.fill('#pin', pin); k.click('.login .btn')
+    def add(nick): T.fill('#cnt', '1'); T.fill('#nk', nick); T.click('#ns .btn'); c = T.locator('main table td'); expect(c).to_have_count(3); r = c.all_inner_texts(); T.click('#ok'); expect(T.locator('#ns')).to_be_visible(); return r[0], r[2]
+    T.click('[data-d="2"]'); expect(T.locator('dialog')).to_contain_text('2번 콩콩'); expect(T.locator('dialog')).to_contain_text('게임 0개'); shot(T, '선생님-개별삭제'); T.locator('dialog .btn[value=n]').click(); expect(T.locator('main table tr')).to_have_count(2)
+    T.click('[data-d="2"]'); y.click(); expect(T.locator('main table tr')).to_have_count(1); expect(T.locator('main table')).to_contain_text('1번 붕붕')
+    enter('2', new); expect(k.locator('[role=alert]')).to_contain_text('없는 번호'); no, pin3 = add('새싹'); assert no == '3번', no; expect(T.locator('main table tr')).to_have_count(2); step('개별 삭제: 2번만 지워지고 새 학생은 3번')
+    T.click('#clear'); expect(T.locator('dialog')).to_contain_text('학생 2명'); expect(T.locator('dialog')).to_contain_text('게임 1개'); expect(y).to_be_disabled(); T.fill('#word', '삭제'); shot(T, '선생님-전체삭제'); y.click()
+    expect(T.locator('#clear')).to_have_count(0); expect(T.locator('[data-c][aria-pressed=true]')).to_have_text('시험반'); expect(T.locator('[data-c]', has_text='시험반')).to_have_count(1); shot(T, '선생님-전체삭제-뒤')
+    enter('1', pins[0]); expect(k.locator('[role=alert]')).to_contain_text('없는 번호'); no, pin1 = add('도토리'); assert no == '1번', no
+    enter('1', pin1); expect(k.locator('.side')).to_contain_text('1번 도토리'); expect(k.locator('text=기획서 쓰기 시작')).to_be_visible(); k.locator('.side nav a', has_text='게임 하기').click(); k.wait_for_timeout(600); assert k.locator('.cards a', has_text='붕어빵').count() == 0
+    T.locator('.top nav a', has_text='게임').click(); T.wait_for_timeout(500); assert '붕어빵' not in T.locator('main').inner_text()
+    if not EMU: T.locator('.top nav a', has_text='학생').click(); T.locator('[data-c]', has_text='연습').click(); expect(T.locator('[data-r]')).to_have_count(5)
+    step('전체 삭제: 자료까지 지워지고 1번부터 새로 시작, 다른 반은 그대로')
     b.close()
 if errs: print('\n'.join(errs))
 print('콘솔 오류:', errs or '없음')

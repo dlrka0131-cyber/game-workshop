@@ -13,7 +13,7 @@ const set = (col, id, data) => ({ t:'set', col, id, data });
 export const emailOf = (cid, num, rev) => `${cid}-${num}-r${rev}@student.example.com`;
 export async function loginStudent(cls, num, pin) {
   const seat = cls.seats?.[num];
-  if (!seat) throw new Error('이 반에 없는 번호예요.');
+  if (!seat || seat.gone) throw new Error('이 반에 없는 번호예요.');
   try { await S.signIn(emailOf(cls.id, num, seat.rev), pin); }
   catch (e) { throw new Error(/too-many/.test(e.code || e.message) ? '여러 번 틀려서 잠깐 잠겼어요. 조금 뒤에 다시 해 보세요.' : /network/.test(e.code) ? '인터넷 연결을 확인해 주세요.' : '번호나 비밀번호가 맞지 않아요.'); }
 }
@@ -32,6 +32,26 @@ export async function makeStudent(cls, num, nick, fixedPin) {
   await S.commit(ops);
   (cls.seats ||= {})[num] = { rev };
   return { num, nick, pin };
+}
+
+/** 지울 학생(num 이 없으면 반 전체)의 계정과 자료. 지우기 전에 몇 개인지 보여 줄 때도 쓴다 */
+export async function studentContents(cls, num) {
+  const sid = `${cls.id}-${num}`, own = id => num ? id === sid || id.startsWith(sid + '_') : id.startsWith(cls.id + '-');
+  const [accounts, props, games, builds, reqs] = await Promise.all([S.list('accounts', [['classId', '==', cls.id]]), ...['proposals', 'games', 'builds', 'requests'].map(c => S.list(c))]);
+  return { accounts:accounts.filter(a => own(a.studentId)), proposals:props.filter(p => own(p.id)), games:games.filter(g => own(g.id)), builds:builds.filter(b => own(b.gameId)),
+    // 남의 게임에 이미 승인된 요청은 그 게임의 기록이라 남긴다
+    requests:reqs.filter(r => own(r.gameId) || (own(r.studentId) && !['approved', 'applied'].includes(r.status))) };
+}
+/** 개별 삭제: 지운 번호는 다시 쓰지 않는다(gone). 전체 삭제: 반을 새 id 로 바꿔 1번부터 다시 쓴다. 둘 다 새 학생이 옛 자료나 판 수와 이어지지 않게 하려는 것 */
+export async function deleteStudents(cls, d, num) {
+  const del = (col, id) => ({ t:'delete', col, id }), id = num ? cls.id : 'c' + Date.now().toString(36);
+  const ops = [...d.requests.map(r => del('requests', r.id)), ...d.builds.map(b => del('builds', b.id)),
+    ...d.games.flatMap(g => [...g.versions.map(v => del('gameFiles', `${g.id}_v${v.v}`)), del('games', g.id)]),
+    ...d.proposals.flatMap(p => [del('drawings', p.id), del('proposals', p.id)])];
+  for (let i = 0; i < ops.length; i += 400) await S.commit(ops.slice(i, i + 400));
+  // 계정과 반은 맨 끝: 중간에 끊겨도 다시 누를 수 있다
+  await S.commit([...d.accounts.map(a => del('accounts', a.id)), ...(num ? [up('classes', cls.id, { [`seats.${num}`]: { rev:cls.seats[num].rev, gone:true } })] : [del('classes', cls.id), set('classes', id, { name:cls.name, seats:{} })])]);
+  return id;
 }
 
 // ---- 검토 상태 ----

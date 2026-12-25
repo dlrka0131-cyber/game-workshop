@@ -8,11 +8,13 @@ document.title = document.title.replace('게임 공작소', SITE_NAME);
 export const icon = ok => `<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="${ok ? '#1f4fc4' : '#c9271d'}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ok ? 'M3 11l5 5L17 5' : 'M4 4l12 12M16 4L4 16'}"/></svg>`;
 export const stampHTML = (s, hit) => s === 'ok' ? `<span class="stamp${hit ? ' hit' : ''}">통과</span>` : s === 'fix' ? `<span class="stamp fix${hit ? ' hit' : ''}">보완</span>` : '<span class="stamp wait">보는 중</span>';
 export function toast(t) { $('.toast')?.remove(); const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 3200); }
-export function ask(title, body, yes, no = '아니요') {
+/** word 를 주면 그 글자를 똑같이 적어야 단추가 눌린다 */
+export function ask(title, body, yes, no = '아니요', word) {
   return new Promise(res => {
     const d = document.createElement('dialog');
-    d.innerHTML = `<h2>${esc(title)}</h2><p style="margin-top:8px">${esc(body)}</p><div class="bar"><button class="btn line" value="n">${esc(no)}</button><button class="btn" value="y">${esc(yes)}</button></div>`;
+    d.innerHTML = `<h2>${esc(title)}</h2><p style="margin-top:8px;white-space:pre-line">${esc(body)}</p>${word ? `<label class="label" for="word">지우려면 “${esc(word)}”라고 적으세요</label><input class="in" id="word" autocomplete="off">` : ''}<div class="bar"><button class="btn line" value="n">${esc(no)}</button><button class="btn" value="y"${word ? ' disabled' : ''}>${esc(yes)}</button></div>`;
     document.body.append(d); d.showModal();
+    if (word) $('#word', d).oninput = e => { $('[value=y]', d).disabled = e.target.value.trim() !== word; };
     d.onclick = e => { const b = e.target.closest('button'); if (b) d.close(b.value); };
     d.onclose = () => { d.remove(); res(d.returnValue === 'y'); };
   });

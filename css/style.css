@@ -45,6 +45,7 @@ textarea.in{resize:vertical;min-height:92px;line-height:1.5;display:block}
 .btn:hover:not(:disabled){background:#ffd52e}.btn:disabled{background:#dfe7e5;color:#4e5f5c;cursor:not-allowed}
 .btn.line{background:#fff;border:3px solid var(--ink);padding:10px 19px}.btn.line:hover:not(:disabled){background:var(--soft)}
 .btn.small{font-size:16px;padding:8px 14px}.btn.wide{width:100%;padding:20px}
+.btn.danger{border-color:#c9271d;color:#b01f16}.btn.danger:hover:not(:disabled){background:#fdeceb}
 .onmat{background:none;border:3px solid #fff;color:#fff}.onmat:hover:not(:disabled){background:#ffffff26}
 .bar{display:flex;justify-content:space-between;gap:12px;margin-top:28px;align-items:center}
 .nums8{display:flex;gap:16px;margin:20px 0 24px}
