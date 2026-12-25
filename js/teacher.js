@@ -30,6 +30,7 @@ S.watchUser(async u => {
 addEventListener('hashchange', () => main && route());
 // 글을 적는 중에는 화면을 갈아 끼우지 않는다
 function refresh(c) {
+  if (busy) return;
   if (tab === '' ) return drawQueue();
   if (main.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
   if ((tab === 'build' && c === 'builds') || (tab === 'games' && c === 'games') || (tab === 'students' && c === 'classes')) route();
@@ -171,21 +172,34 @@ function games() {
 }
 
 // ---------- 학생 ----------
-let cid;
+let cid, busy = false; // busy: 계정을 여러 개 만드는 동안 화면을 갈아 끼우지 않는다
+const changed = {}; // 통일하다 끊기면 이어서 하려고, 이 창에서 이미 바꾼 번호를 기억한다
+const pinField = (id, req) => `<input class="in" id="${id}" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" title="숫자 6자리" placeholder="숫자 6자리" autocomplete="off"${req ? ' required' : ''}>`;
+const plainPin = p => /^(\d)\1+$/.test(p) || '0123456789 9876543210'.includes(p); // 000000, 123456
+const makeError = x => /too-many|quota/.test(x.code || '') ? '한꺼번에 많이 만들어 잠깐 막혔어요. 한 시간 뒤에 이어서 해 주세요.' : '끝까지 만들지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.';
 async function students() {
   const cs = data.classes.slice().sort((a, b) => a.name.localeCompare(b.name, 'ko')), c = cs.find(x => x.id === cid) || cs[0]; cid = c?.id;
   const as = c ? (await S.list('accounts', [['classId', '==', c.id]])).sort((a, b) => a.num - b.num) : []; if (tab !== 'students') return;
   main.innerHTML = `<div class="cols2" style="grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)"><section class="paper"><h2>반</h2><div class="tools" style="margin:12px 0">${cs.map(x => `<button class="t" data-c="${x.id}" aria-pressed="${x.id === cid}">${esc(x.name)}</button>`).join('') || '아직 반이 없어요.'}</div>
   <form id="nc"><label class="label" for="cn">새 반 이름</label><div style="display:flex;gap:8px"><input class="in" id="cn" maxlength="20" placeholder="예) 월요일 A반" required autocomplete="off"><button class="btn small" style="flex:none">반 만들기</button></div></form>
-  ${c ? `<form id="ns"><h3 style="margin-top:28px">${esc(c.name)}에 학생 추가</h3><label class="label" for="cnt">몇 명인가요?</label><input class="in" id="cnt" type="number" min="1" max="30" value="10" required><label class="label" for="nk">별명 (비워 두면 자동)</label><input class="in" id="nk" placeholder="반달, 고래, 연필" autocomplete="off"><p class="muted" style="font-size:15px;margin-top:6px">실명은 적지 마세요. 번호는 이어서 붙어요.</p><button class="btn wide" style="margin-top:12px;padding:14px">계정 만들기</button></form>` : ''}</section>
-  <section class="paper"><h2>${c ? esc(c.name) + ' 학생 ' + as.length + '명' : '학생'}</h2>${as.length ? `<table><tbody>${as.map(a => `<tr><td><b>${esc(a.author)}</b></td><td style="text-align:right"><button class="btn small line" data-r="${a.num}">비밀번호 다시 만들기</button> <button class="btn small line danger" data-d="${a.num}" aria-label="${esc(a.author)} 삭제">삭제</button></td></tr>`).join('')}</tbody></table>` : '<p>반을 만들고 학생을 추가하면 여기에 나와요.</p>'}${Object.keys(c?.seats || {}).length ? '<div style="text-align:right;margin-top:24px"><button class="btn small line danger" id="clear">전체 학생 삭제</button></div>' : ''}</section></div>`;
+  ${c ? `<form id="ns"><h3 style="margin-top:28px">${esc(c.name)}에 학생 추가</h3><label class="label" for="cnt">몇 명인가요?</label><input class="in" id="cnt" type="number" min="1" max="30" value="10" required><label class="label" for="nk">별명 (비워 두면 자동)</label><input class="in" id="nk" placeholder="반달, 고래, 연필" autocomplete="off"><label class="label" for="cp">반 공통 비밀번호 (비워 두면 각자 다르게)</label>${pinField('cp')}<p class="muted" style="font-size:15px;margin-top:6px">실명은 적지 마세요. 번호는 이어서 붙어요.</p><button class="btn wide" style="margin-top:12px;padding:14px">계정 만들기</button></form>` : ''}</section>
+  <section class="paper"><h2>${c ? esc(c.name) + ' 학생 ' + as.length + '명' : '학생'}</h2>${as.length ? `<table><tbody>${as.map(a => `<tr><td><b>${esc(a.author)}</b></td><td style="text-align:right"><button class="btn small line" data-r="${a.num}">비밀번호 다시 만들기</button> <button class="btn small line danger" data-d="${a.num}" aria-label="${esc(a.author)} 삭제">삭제</button></td></tr>`).join('')}</tbody></table><form id="same" style="margin-top:24px"><label class="label" for="sp">모두 같은 비밀번호로 바꾸기</label><div style="display:flex;gap:8px">${pinField('sp', 1)}<button class="btn small" style="flex:none">비밀번호 모두 통일</button></div><p class="muted" style="font-size:15px;margin-top:6px">친구 번호로도 들어갈 수 있게 되니 수업 중에 살펴봐 주세요.</p></form>` : '<p>반을 만들고 학생을 추가하면 여기에 나와요.</p>'}${Object.keys(c?.seats || {}).length ? '<div style="text-align:right;margin-top:24px"><button class="btn small line danger" id="clear">전체 학생 삭제</button></div>' : ''}</section></div>`;
   $$('[data-c]').forEach(b => b.onclick = () => { cid = b.dataset.c; students(); });
   $('#nc').onsubmit = e => { e.preventDefault(); const n = $('#cn').value.trim(); if (n) run($('#nc .btn'), async () => { cid = 'c' + Date.now().toString(36); $('#cn').blur(); await S.commit([{ t:'set', col:'classes', id:cid, data:{ name:n, seats:{} } }]); }); };
-  if (c) $('#ns').onsubmit = e => { e.preventDefault(); run($('#ns .btn'), async () => {
-    const n = +$('#cnt').value, ns = $('#nk').value.split(/[,\n]/).map(x => x.trim().slice(0, 8)).filter(Boolean), from = Math.max(0, ...Object.keys(c.seats || {}).map(Number)), made = [];
-    try { for (let i = 1; i <= n; i++) { $('#ns .btn').textContent = `${i}번째 만드는 중`; made.push(await api.makeStudent(c, from + i, ns[i - 1] || NICKS[(from + i - 1) % NICKS.length])); } }
-    catch (x) { console.error(x); toast(/too-many|quota/.test(x.code || '') ? '한꺼번에 많이 만들어 잠깐 막혔어요. 한 시간 뒤에 이어서 만들어 주세요.' : '계정을 더 만들지 못했어요. 만든 계정까지만 보여 드려요.'); }
-    if (made.length) slips(c, made); }); };
+  if (c) $('#ns').onsubmit = e => { e.preventDefault(); const pin = $('#cp').value.trim(); if (pin && plainPin(pin)) return toast('너무 쉬운 숫자예요. 다른 숫자로 정해 주세요.'); run($('#ns .btn'), async () => {
+    busy = true; const n = +$('#cnt').value, ns = $('#nk').value.split(/[,\n]/).map(x => x.trim().slice(0, 8)).filter(Boolean), from = Math.max(0, ...Object.keys(c.seats || {}).map(Number)), made = [];
+    try { for (let i = 1; i <= n; i++) { $('#ns .btn').textContent = `${i}번째 만드는 중`; made.push(await api.makeStudent(c, from + i, ns[i - 1] || NICKS[(from + i - 1) % NICKS.length], pin)); } }
+    catch (x) { console.error(x); toast(makeError(x)); }
+    finally { busy = false; }
+    if (made.length) slips(c, made, pin); else if (tab === 'students') await students(); }); };
+  if ($('#same')) $('#same').onsubmit = async e => { e.preventDefault(); const pin = $('#sp').value.trim(), b = $('#same .btn'); if (plainPin(pin)) return toast('너무 쉬운 숫자예요. 다른 숫자로 정해 주세요.');
+    if (!await ask(`${c.name} 학생 ${as.length}명의 비밀번호를 모두 ${pin}(으)로 바꿀까요?`, '옛 비밀번호는 바로 못 쓰게 돼요. 쓴 글과 게임은 그대로 있어요.\n지금 들어와 있는 학생은 다시 들어와야 해요.', '모두 바꾸기')) return;
+    run(b, async () => { busy = true; const done = changed[c.id + pin] ||= new Set(); let bad;
+      try { for (const a of as) { if (done.has(a.num)) continue; b.textContent = `${a.num}번 바꾸는 중`; await api.makeStudent(c, a.num, a.author.replace(/^\d+번 /, ''), pin); done.add(a.num); } }
+      catch (x) { console.error(x); bad = x; }
+      finally { busy = false; }
+      if (bad) { toast(`${as.length}명 가운데 ${done.size}명을 바꿨어요. ` + makeError(bad)); b.textContent = '이어서 바꾸기'; return; }
+      delete changed[c.id + pin]; slips(c, as.map(a => ({ num:a.num, nick:a.author.replace(/^\d+번 /, ''), pin })), pin); }); };
   const wipe = (b, a) => run(b, async () => {
     const d = await api.studentContents(c, a?.num), who = a ? a.author : `${c.name} 학생 ${as.length}명`;
     if (!await ask(a ? `${who} 학생을 지울까요?` : `${who}을 모두 지울까요?`, `계정과 함께 기획서 ${d.proposals.length}개, 게임 ${d.games.length}개, 수정 요청 ${d.requests.length}개가 사라져요. 되돌릴 수 없어요.\n${a ? `${a.num}번은 비워 두고, 새 학생은 다음 번호로 만들어져요.` : '반 이름은 남고, 새 학생은 1번부터 다시 만들어져요.'}${d.games.length ? '\n남기고 싶은 게임은 먼저 게임 메뉴에서 파일로 받아 두세요.' : ''}`, a ? '지우기' : '모두 지우기', '아니요', a ? '' : '삭제')) return;
@@ -196,9 +210,9 @@ async function students() {
   if ($('#clear')) $('#clear').onclick = e => wipe(e.target);
   $$('[data-r]').forEach(b => b.onclick = async () => { const a = as.find(x => x.num === +b.dataset.r); if (await ask(`${a.author}의 비밀번호를 다시 만들까요?`, '옛 비밀번호는 바로 못 쓰게 돼요. 쓴 글은 그대로 있어요.', '다시 만들기')) run(b, async () => slips(c, [await api.makeStudent(c, a.num, a.author.replace(/^\d+번 /, ''))])); });
 }
-function slips(c, made) {
+function slips(c, made, same) {
   viewOff(); viewOff = () => $('.slips')?.remove(); $('.slips')?.remove();
-  main.innerHTML = `<section class="paper" style="max-width:820px"><h2>비밀번호를 지금 적어 두거나 인쇄하세요</h2><p>이 화면을 떠나면 다시 볼 수 없어요. 잃어버리면 새로 만들면 돼요.</p><table style="margin-top:14px"><tbody>${made.map(m => `<tr><td><b>${m.num}번</b></td><td>${esc(m.nick)}</td><td style="font-size:22px;font-weight:800;letter-spacing:2px">${m.pin}</td></tr>`).join('')}</tbody></table><div class="bar"><button class="btn line" id="pr">나눠 줄 쪽지 인쇄</button><button class="btn" id="ok">다 적었어요</button></div></section>`;
+  main.innerHTML = `<section class="paper" style="max-width:820px"><h2>${same ? `${esc(c.name)} 공통 비밀번호는 <span style="font-size:34px;letter-spacing:3px">${esc(same)}</span>` : '비밀번호를 지금 적어 두거나 인쇄하세요'}</h2><p>${same ? '칠판에 적어 주세요. 학생은 반을 고르고 자기 번호와 이 비밀번호를 쳐요. ' : ''}이 화면을 떠나면 다시 볼 수 없어요. 잃어버리면 새로 만들면 돼요.</p><table style="margin-top:14px"><tbody>${made.map(m => `<tr><td><b>${m.num}번</b></td><td>${esc(m.nick)}</td><td style="font-size:22px;font-weight:800;letter-spacing:2px">${m.pin}</td></tr>`).join('')}</tbody></table><div class="bar"><button class="btn line" id="pr">나눠 줄 쪽지 인쇄</button><button class="btn" id="ok">다 적었어요</button></div></section>`;
   const d = document.createElement('div'); d.className = 'slips'; d.innerHTML = made.map(m => `<div><b>${esc(SITE_NAME)}</b><br>반: ${esc(c.name)}<br>번호: ${m.num} (${esc(m.nick)})<br>비밀번호: <b style="font-size:22px">${m.pin}</b></div>`).join(''); document.body.append(d);
   tab = 'slips'; $('#pr').onclick = () => print(); $('#ok').onclick = route;
 }

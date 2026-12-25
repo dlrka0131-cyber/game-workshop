@@ -27,6 +27,14 @@ with sync_playwright() as w:
     T.click('[data-r="2"]'); T.locator('dialog .btn[value=y]').click(); expect(T.locator('main table td:nth-child(3)')).to_have_count(1); new = T.locator('main table td:nth-child(3)').inner_text(); T.click('#ok'); expect(T.locator('main table tr')).to_have_count(2)
     k = ctx.new_page(); k.goto(BASE + Q); k.select_option('#cls', label='시험반'); k.fill('#num', '2'); k.fill('#pin', pins[1]); k.click('.login .btn'); expect(k.locator('[role=alert]')).to_contain_text('맞지 않아요')
     k.fill('#pin', new); k.click('.login .btn'); expect(k.locator('.side')).to_contain_text('2번 콩콩'); k.close(); step('비밀번호 다시 만들기')
+    # 반 공통 비밀번호: 새로 만들 때, 이미 있는 반을 통일할 때
+    T.fill('#cn', '통일반'); T.click('#nc .btn'); expect(T.locator('h2', has_text='통일반')).to_be_visible(); k = ctx.new_page()
+    def common(num, pin): k.goto(BASE + Q); k.select_option('#cls', label='통일반'); k.fill('#num', num); k.fill('#pin', pin); k.click('.login .btn')
+    T.fill('#cnt', '3'); T.fill('#cp', '123456'); T.click('#ns .btn'); expect(T.locator('.toast')).to_contain_text('너무 쉬운'); T.fill('#cp', '482915'); T.click('#ns .btn'); expect(T.locator('main h2', has_text='482915')).to_be_visible(timeout=15000); expect(T.locator('main table tr')).to_have_count(3); shot(T, '선생님-공통비밀번호'); T.click('#ok')
+    for i in '13': common(i, '482915'); expect(k.locator('.side')).to_contain_text(i + '번'); k.click('text=나가기')
+    common('2', '482915'); k.click('text=기획서 쓰기 시작'); k.fill('#f-title', '남는 글'); k.wait_for_timeout(1500); k.click('text=나가기')
+    expect(T.locator('#same')).to_be_visible(); T.fill('#sp', '739206'); T.click('#same .btn'); shot(T, '선생님-통일'); T.locator('dialog .btn[value=y]').click(); expect(T.locator('main h2', has_text='739206')).to_be_visible(timeout=15000); T.click('#ok'); expect(T.locator('main table tr')).to_have_count(3)
+    common('2', '482915'); expect(k.locator('[role=alert]')).to_contain_text('맞지 않아요'); k.fill('#pin', '739206'); k.click('.login .btn'); expect(k.locator('#f-title')).to_have_value('남는 글'); k.close(); T.locator('[data-c]', has_text='시험반').click(); step('반 공통 비밀번호, 통일 뒤에도 글은 그대로')
     # 학생 로그인
     s.goto(BASE + Q); s.select_option('#cls', label='시험반'); s.fill('#num', '1'); s.fill('#pin', '000000'); s.click('.login .btn'); expect(s.locator('[role=alert]')).to_contain_text('맞지 않아요')
     s.fill('#pin', pins[0]); shot(s, '학생-로그인'); s.click('.login .btn'); s.click('text=기획서 쓰기 시작'); expect(s.locator('#f-intro')).to_be_visible(); step('틀린 비밀번호 막고 로그인')
